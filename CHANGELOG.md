@@ -17,6 +17,9 @@ workflow when you want one) so a push never starts a build by surprise.
 ## 2026-12-24
 
 ### Fixes
+- **Live Matches: NTV Stream removed.** Its play button tried to send the app to another site, then
+  left a blank white page, and Avast flagged the app while it was open. Dami TV and SportsBite stay.
+- **Comics: zoom slider in the BatCave browser** (30%–150%, starts at 70%) because pages looked too big.
 - **Live Matches: streams that pulled the player off its page (NTV).** Pop-up windows and
   "open in new tab" links to other sites are now blocked in the embedded player, and
   every blocked jump is written to the debug log.

@@ -13,28 +13,25 @@ import '../utils/app_theme.dart';
 //
 // The old sources (PPV.to, dami-tv.pro, cdn-live.tv) are gone: the first two
 // were seized in "Operation Offsides" and cdn-live.tv no longer resolves.
-// These are the replacements. All three hand back embeddable player pages,
+// These are the replacements. Both hand back embeddable player pages,
 // which we load in a WebView like before.
 
-enum _DataProvider { damiTv, sportsBite, ntvStream }
+enum _DataProvider { damiTv, sportsBite }
 
 extension on _DataProvider {
   String get label => switch (this) {
         _DataProvider.damiTv => 'Dami TV',
         _DataProvider.sportsBite => 'SportsBite',
-        _DataProvider.ntvStream => 'NTV Stream',
       };
 
   String get chipLabel => switch (this) {
         _DataProvider.damiTv => '📺 Dami TV',
         _DataProvider.sportsBite => '⚡ SportsBite',
-        _DataProvider.ntvStream => '🎬 NTV Stream',
       };
 
   Color get color => switch (this) {
         _DataProvider.damiTv => Colors.blue,
         _DataProvider.sportsBite => Colors.orange,
-        _DataProvider.ntvStream => Colors.teal,
       };
 }
 
@@ -395,69 +392,9 @@ Future<List<_LiveEvent>> _fetchSportsBite() async {
   return out;
 }
 
-// ntv.cx (NTV Stream) — GET /api/get-matches returns
-// { success, all: [ { id, title, category, date(ms), poster, teams,
-//   sources:[{source, id}], live } ] }
-// The event has no embed URL; the site's own player page is
-// /watch/<server>/<sources[].id>, where <server> is one of its mirrors.
-const _ntvServers = ['kobra', 'falcon', 'raptor', 'phoenix', 'titan'];
-
-Future<List<_LiveEvent>> _fetchNtvStream() async {
-  const origin = 'https://ntv.cx';
-  final data = await _getJson('$origin/api/get-matches', origin: origin);
-  final list = data is Map ? (data['all'] ?? data['matches']) : data;
-  if (list is! List) return [];
-
-  final out = <_LiveEvent>[];
-  for (final raw in list) {
-    if (raw is! Map) continue;
-    final id = _str(raw['id']);
-
-    final streamIds = <String>[];
-    final srcs = raw['sources'];
-    if (srcs is List) {
-      for (final s in srcs) {
-        final sid = s is Map ? _str(s['id']) : _str(s);
-        if (sid.isNotEmpty && !streamIds.contains(sid)) streamIds.add(sid);
-      }
-    }
-    if (streamIds.isEmpty && id.isNotEmpty) streamIds.add(id);
-
-    final sources = <_StreamOption>[];
-    for (var i = 0; i < streamIds.length; i++) {
-      final sid = Uri.encodeComponent(streamIds[i]);
-      final prefix = streamIds.length > 1 ? 'Feed ${i + 1} · ' : '';
-      for (final server in _ntvServers) {
-        final name = server[0].toUpperCase() + server.substring(1);
-        sources.add(_StreamOption(
-          label: '$prefix$name',
-          url: '$origin/watch/$server/$sid',
-        ));
-      }
-    }
-
-    out.add(_LiveEvent(
-      id: id,
-      title: _str(raw['title']).isNotEmpty ? _str(raw['title']) : id,
-      category: _prettyCategory(_str(raw['category'])),
-      poster: _absUrl(raw['poster'], origin),
-      homeTeam: _teamName(raw['teams'], 'home'),
-      homeBadge: _teamBadge(raw['teams'], 'home', origin),
-      awayTeam: _teamName(raw['teams'], 'away'),
-      awayBadge: _teamBadge(raw['teams'], 'away', origin),
-      isLive: raw['live'] == true,
-      start: _fromMs(raw['date']),
-      sources: sources,
-    ));
-  }
-  _sortEvents(out);
-  return out;
-}
-
 Future<List<_LiveEvent>> _fetchFor(_DataProvider p) => switch (p) {
       _DataProvider.damiTv => _fetchDamiTv(),
       _DataProvider.sportsBite => _fetchSportsBite(),
-      _DataProvider.ntvStream => _fetchNtvStream(),
     };
 
 // ═════════════════════════════════════════════════════════════════════════════
