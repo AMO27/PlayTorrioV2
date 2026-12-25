@@ -20,14 +20,14 @@ class _ComicBrowserScreenState extends State<ComicBrowserScreen> {
   bool _loading = true;
   bool _canBack = false;
 
-  /// Page zoom (1.0 = normal). Applied with CSS `zoom`, which WebView2 supports,
-  /// and re-applied after every page load.
-  double _zoom = 0.7;
+  /// Page zoom (1.0 = normal). Applied only when the slider is moved, so the
+  /// site (and its bot check) loads untouched. Resets on a new page.
+  double _zoom = 1.0;
 
   Future<void> _applyZoom() async {
     try {
       await _controller?.evaluateJavascript(
-          source: "document.documentElement.style.zoom='${_zoom.toStringAsFixed(2)}';");
+          source: "if (document.body) { document.body.style.zoom='${_zoom.toStringAsFixed(2)}'; }");
     } catch (e) {
       debugPrint('[ComicBrowser] zoom failed: $e');
     }
@@ -131,7 +131,6 @@ class _ComicBrowserScreenState extends State<ComicBrowserScreen> {
                   _canBack = back;
                 });
               }
-              await _applyZoom();
             },
           ),
           if (_loading)

@@ -13,25 +13,22 @@ import '../utils/app_theme.dart';
 //
 // The old sources (PPV.to, dami-tv.pro, cdn-live.tv) are gone: the first two
 // were seized in "Operation Offsides" and cdn-live.tv no longer resolves.
-// These are the replacements. Both hand back embeddable player pages,
+// These are the replacements. It hands back embeddable player pages,
 // which we load in a WebView like before.
 
-enum _DataProvider { damiTv, sportsBite }
+enum _DataProvider { damiTv }
 
 extension on _DataProvider {
   String get label => switch (this) {
         _DataProvider.damiTv => 'Dami TV',
-        _DataProvider.sportsBite => 'SportsBite',
       };
 
   String get chipLabel => switch (this) {
         _DataProvider.damiTv => '📺 Dami TV',
-        _DataProvider.sportsBite => '⚡ SportsBite',
       };
 
   Color get color => switch (this) {
         _DataProvider.damiTv => Colors.blue,
-        _DataProvider.sportsBite => Colors.orange,
       };
 }
 
@@ -318,83 +315,8 @@ Future<List<_LiveEvent>> _fetchDamiTv() async {
   return out;
 }
 
-// sportsbite.org — GET /api/forestgump/matches returns
-// { days: [ { date, events: [ { title, slug, start(ISO), category, sport,
-//   teams{home,away{name}}, poster, live, streams:[{label, manifest_url,
-//   format:"iframe", status, quality}] } ] } ], ... }
-Future<List<_LiveEvent>> _fetchSportsBite() async {
-  const origin = 'https://sportsbite.org';
-  final data =
-      await _getJson('$origin/api/forestgump/matches', origin: origin);
-  final days = data is Map ? data['days'] : null;
-  if (days is! List) return [];
-
-  final seen = <String>{};
-  final out = <_LiveEvent>[];
-  for (final day in days) {
-    if (day is! Map) continue;
-    final events = day['events'];
-    if (events is! List) continue;
-    for (final raw in events) {
-      if (raw is! Map) continue;
-      final id = _str(raw['slug']).isNotEmpty
-          ? _str(raw['slug'])
-          : _str(raw['streamed_event_id']);
-      if (id.isEmpty || !seen.add(id)) continue;
-
-      final sources = <_StreamOption>[];
-      final streams = raw['streams'];
-      if (streams is List) {
-        for (final s in streams) {
-          if (s is! Map) continue;
-          final format = _str(s['format']).toLowerCase();
-          final hints = s['playback_hints'];
-          final player = hints is Map ? _str(hints['player']).toLowerCase() : '';
-          // Only page/iframe embeds can be shown in the WebView.
-          if (format.isNotEmpty && format != 'iframe' && player != 'iframe') {
-            continue;
-          }
-          if (_str(s['status']).toLowerCase() == 'offline') continue;
-          final url = _absUrl(s['manifest_url'] ?? s['url'], origin);
-          if (url == null || sources.any((o) => o.url == url)) continue;
-          var label = _str(s['label'] ?? s['name']).trim();
-          if (label.isEmpty) label = 'Server ${sources.length + 1}';
-          final quality = _str(s['quality']).trim();
-          final lang = _str(s['language']).trim();
-          final extra = [quality, lang].where((x) => x.isNotEmpty).join(' · ');
-          sources.add(_StreamOption(
-              label: extra.isEmpty ? label : '$label  ($extra)', url: url));
-        }
-      }
-
-      final start = DateTime.tryParse(_str(raw['start']));
-      // Always-on channels come back with a 1970 epoch start time.
-      final alwaysOn = start != null && start.year < 2000;
-      final cat = _str(raw['sport']).isNotEmpty
-          ? _str(raw['sport'])
-          : _str(raw['category']);
-
-      out.add(_LiveEvent(
-        id: id,
-        title: _str(raw['title']).isNotEmpty ? _str(raw['title']) : id,
-        category: _prettyCategory(cat),
-        poster: _absUrl(raw['poster'], origin),
-        homeTeam: _teamName(raw['teams'], 'home'),
-        awayTeam: _teamName(raw['teams'], 'away'),
-        isLive: raw['live'] == true,
-        alwaysOn: alwaysOn,
-        start: alwaysOn ? null : start,
-        sources: sources,
-      ));
-    }
-  }
-  _sortEvents(out);
-  return out;
-}
-
 Future<List<_LiveEvent>> _fetchFor(_DataProvider p) => switch (p) {
       _DataProvider.damiTv => _fetchDamiTv(),
-      _DataProvider.sportsBite => _fetchSportsBite(),
     };
 
 // ═════════════════════════════════════════════════════════════════════════════
