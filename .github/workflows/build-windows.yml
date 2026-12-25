@@ -16,13 +16,18 @@ on:
         description: "What's in this build (shown as the run name)"
         required: false
         default: ''
+      release:
+        description: "Also publish a GitHub release with the installer (the in-app updater downloads it)"
+        type: boolean
+        required: false
+        default: false
 
 jobs:
   build:
     runs-on: windows-latest
     permissions:
       actions: read
-      contents: read
+      contents: write   # only used when "release" is ticked
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -118,3 +123,28 @@ jobs:
         with:
           name: PlayTorrio-windows
           path: build/windows/x64/runner/Release/
+      # Single-file installer. The in-app updater looks for a release asset whose
+      # name contains "windows" and ends in .exe, so keep the name below.
+      - name: Build installer
+        shell: pwsh
+        run: |
+          $ver = ((Select-String -Path pubspec.yaml -Pattern '^version:\s*([0-9.]+)').Matches[0].Groups[1].Value)
+          Write-Host "App version: $ver"
+          choco install innosetup -y --no-progress
+          (Get-Content installer\windows\setup.iss) -replace '#define MyAppVersion\s+"[^"]*"', "#define MyAppVersion   `"$ver`"" | Set-Content installer\windows\setup.iss
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer\windows\setup.iss
+          if (-not (Test-Path installer\windows\Output\PlayTorrio-Windows-Setup.exe)) { throw "installer not built" }
+          "APP_VERSION=$ver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PlayTorrio-Windows-Setup
+          path: installer/windows/Output/PlayTorrio-Windows-Setup.exe
+      - name: Publish release
+        if: ${{ inputs.release }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v$env:APP_VERSION"
+          $notes = "PlayTorrio $env:APP_VERSION (AMO27 fork). Download PlayTorrio-Windows-Setup.exe and run it. If Windows or your antivirus warns, the app is unsigned: choose More info, then Run anyway. What changed: https://github.com/${{ github.repository }}/blob/${{ github.ref_name }}/CHANGELOG.md"
+          gh release create $tag installer/windows/Output/PlayTorrio-Windows-Setup.exe --repo ${{ github.repository }} --target ${{ github.sha }} --title "PlayTorrio $env:APP_VERSION" --notes $notes

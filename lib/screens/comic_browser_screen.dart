@@ -20,19 +20,6 @@ class _ComicBrowserScreenState extends State<ComicBrowserScreen> {
   bool _loading = true;
   bool _canBack = false;
 
-  /// Page zoom (1.0 = normal). Applied only when the slider is moved, so the
-  /// site (and its bot check) loads untouched. Resets on a new page.
-  double _zoom = 1.0;
-
-  Future<void> _applyZoom() async {
-    try {
-      await _controller?.evaluateJavascript(
-          source: "if (document.body) { document.body.style.zoom='${_zoom.toStringAsFixed(2)}'; }");
-    } catch (e) {
-      debugPrint('[ComicBrowser] zoom failed: $e');
-    }
-  }
-
   static const String _popupBlock = r"""
 (function () {
   try {
@@ -65,29 +52,6 @@ class _ComicBrowserScreenState extends State<ComicBrowserScreen> {
             onPressed: () => _controller?.reload(),
           ),
         ],
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Row(
-          children: [
-            const SizedBox(width: 12),
-            const Icon(Icons.zoom_out, size: 20),
-            Expanded(
-              child: Slider(
-                value: _zoom,
-                min: 0.3,
-                max: 1.5,
-                divisions: 24,
-                label: '${(_zoom * 100).round()}%',
-                onChanged: (v) {
-                  setState(() => _zoom = v);
-                  _applyZoom();
-                },
-              ),
-            ),
-            const Icon(Icons.zoom_in, size: 20),
-            const SizedBox(width: 12),
-          ],
-        ),
       ),
       body: Stack(
         children: [

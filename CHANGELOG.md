@@ -16,12 +16,16 @@ workflow when you want one) so a push never starts a build by surprise.
 
 ## 2026-12-24
 
+### Installer and updates
+- **Windows installer + releases.** The Windows build now also produces `PlayTorrio-Windows-Setup.exe`.
+  Ticking "release" when running the workflow publishes it as a GitHub release (version 1.4.2).
+  The in-app updater reads that release, so people with the app get an "update available" prompt
+  without needing a GitHub account.
+
 ### Fixes
 - **Live Matches: NTV Stream removed.** Its play button tried to send the app to another site, then
   left a blank white page, and Avast flagged the app while it was open. Dami TV and SportsBite stay.
 - **Live Matches: SportsBite removed.** Dami TV is the only source left.
-- **Comics: zoom slider in the BatCave browser** (30%–150%). It only changes the page when you move it,
-  so BatCave and its bot check load untouched.
 - **Live Matches: streams that pulled the player off its page (NTV).** Pop-up windows and
   "open in new tab" links to other sites are now blocked in the embedded player, and
   every blocked jump is written to the debug log.

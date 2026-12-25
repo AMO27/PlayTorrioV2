@@ -7,7 +7,7 @@
 #define MyAppVersion   "1.0.0"
 #define MyAppPublisher "PlayTorrio"
 #define MyAppExeName   "PlayTorrio.exe"
-#define MyAppURL       "https://github.com/ayman708-UX/PlayTorrioV2"
+#define MyAppURL       "https://github.com/AMO27/PlayTorrioV2"
 
 [Setup]
 AppId={{B8F7E3A1-9C4D-4E5F-A2B1-6D8E9F0C1A3B}
