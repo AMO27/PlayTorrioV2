@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -37,6 +39,23 @@ extension on _DataProvider {
 }
 
 // ─── Models ──────────────────────────────────────────────────────────────────
+
+/// Runs in every frame before the page's own scripts: stops `window.open`
+/// and links that open another site in a new tab.
+const String _popupBlockScript = r"""
+(function () {
+  try {
+    window.open = function () { return null; };
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('a[target="_blank"]') : null;
+      if (a && a.hostname && a.hostname !== location.hostname) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+  } catch (e) {}
+})();
+""";
 
 class _Sport {
   final String id;
@@ -1103,6 +1122,19 @@ class _LivePlayerScreenState extends State<_LivePlayerScreen> {
               useShouldOverrideUrlLoading: true,
               userAgent: _userAgent,
             ),
+            // Block pop-up windows (new tab / window.open) outright; they were
+            // the way some streams (NTV) pulled the player off its page.
+            initialUserScripts: UnmodifiableListView<UserScript>([
+              UserScript(
+                source: _popupBlockScript,
+                injectionTime: UserScriptInjectionTime.AT_DOCUMENT_START,
+                forMainFrameOnly: false,
+              ),
+            ]),
+            onCreateWindow: (_, action) async {
+              debugPrint('[LiveTV] blocked pop-up window: ${action.request.url}');
+              return false;
+            },
             onLoadStart: (_, _) => setState(() => _loading = true),
             onLoadStop: (_, _) => setState(() => _loading = false),
             onEnterFullscreen: (_) => _enterFullscreen(),
@@ -1117,6 +1149,7 @@ class _LivePlayerScreenState extends State<_LivePlayerScreen> {
               final home = Uri.tryParse(url)?.host ?? '';
               if (home.isNotEmpty && target.isNotEmpty && target != home &&
                   !target.endsWith('.$home')) {
+                debugPrint('[LiveTV] blocked redirect from $home to ${action.request.url}');
                 return NavigationActionPolicy.CANCEL;
               }
               return NavigationActionPolicy.ALLOW;

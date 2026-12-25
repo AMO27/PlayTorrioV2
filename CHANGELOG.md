@@ -14,6 +14,18 @@ clearer error messages so a failure says *why* instead of spinning forever,
 and keeps Windows and iPhone builds working. Builds are manual-only (run the
 workflow when you want one) so a push never starts a build by surprise.
 
+## 2026-12-24
+
+### Fixes
+- **Live Matches: streams that pulled the player off its page (NTV).** Pop-up windows and
+  "open in new tab" links to other sites are now blocked in the embedded player, and
+  every blocked jump is written to the debug log.
+- **Comics: BatCave bot check is shown clearly.** When BatCave shows its Cloudflare check, Comics
+  displays "Bot check: open the browser to continue" instead of failing quietly. A globe button (and
+  the notice's "Open browser" button) opens BatCave inside the app, where you pass the check yourself.
+- **Comics: failed issues are now logged** (`[ComicReader] failed to load chapter pages`) so
+  the reason shows up in `playtorrio-debug.log`.
+
 ## 2026-10-21
 
 ### Fixes

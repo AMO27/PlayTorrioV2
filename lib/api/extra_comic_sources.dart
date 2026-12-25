@@ -234,6 +234,8 @@ class BatcaveScraper {
             'story': query,
           }));
       return _cards(body);
+    } on ComicsUnavailableException {
+      rethrow; // lets the service show the "bot check" notice
     } catch (e) {
       debugPrint('[BatCave] search error: $e');
       return [];

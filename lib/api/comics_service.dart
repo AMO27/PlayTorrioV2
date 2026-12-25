@@ -99,6 +99,30 @@ class ComicsService {
   /// (BatCave, with Read Free Comics as the backup).
   static final ValueNotifier<String> activeSource = ValueNotifier<String>('');
 
+  /// Shown at the top of the Comics screen when BatCave shows its Cloudflare bot
+  /// check. null = no problem.
+  static final ValueNotifier<String?> siteNotice = ValueNotifier<String?>(null);
+
+  /// Runs a BatCave request. On a Cloudflare bot check it sets the notice (no
+  /// pausing, no retries) and returns null so the caller falls back.
+  static Future<T?> _tryBatcave<T>(Future<T> Function() run) async {
+    try {
+      final r = await run();
+      siteNotice.value = null;
+      return r;
+    } on ComicsUnavailableException catch (e) {
+      if (e.message.contains('HTTP 403') || e.message.contains('browser check')) {
+        siteNotice.value = 'Bot check: BatCave needs you to pass its check. '
+            'Open the browser to continue.';
+      }
+      debugPrint('[Comics] BatCave unavailable: ${e.message}');
+      return null;
+    } catch (e) {
+      debugPrint('[Comics] BatCave error: $e');
+      return null;
+    }
+  }
+
   static const String _baseUrl = 'https://rcostation.xyz';
   static const Duration _timeout = Duration(seconds: 15);
   static const String _likedKey = 'liked_comics';
@@ -109,12 +133,8 @@ class ComicsService {
       return GetComicsScraper.getComics(page: page);
     }
     // BatCave is the main source; Read Free Comics is the backup.
-    try {
-      final comics = await BatcaveScraper.getComics(page: page);
-      if (comics.isNotEmpty || page > 1) return comics;
-    } catch (e) {
-      debugPrint('[Comics] BatCave failed, trying Read Free Comics: $e');
-    }
+    final comics = await _tryBatcave(() => BatcaveScraper.getComics(page: page));
+    if (comics != null && (comics.isNotEmpty || page > 1)) return comics;
     return ReadFreeComicsScraper.getComics(page: page);
   }
 
@@ -125,12 +145,8 @@ class ComicsService {
     if (activeSource.value == GetComicsScraper.sourceTag) {
       return GetComicsScraper.getComics(page: page);
     }
-    try {
-      final comics = await BatcaveScraper.getTrendingComics(page: page);
-      if (comics.isNotEmpty || page > 1) return comics;
-    } catch (e) {
-      debugPrint('[Comics] BatCave trending failed, trying Read Free Comics: $e');
-    }
+    final comics = await _tryBatcave(() => BatcaveScraper.getTrendingComics(page: page));
+    if (comics != null && (comics.isNotEmpty || page > 1)) return comics;
     return ReadFreeComicsScraper.getComics(page: page);
   }
 
@@ -172,8 +188,8 @@ class ComicsService {
     if (activeSource.value == GetComicsScraper.sourceTag) {
       return GetComicsScraper.searchComics(query);
     }
-    final batcave = await BatcaveScraper.searchComics(query);
-    if (batcave.isNotEmpty) return batcave;
+    final batcave = await _tryBatcave(() => BatcaveScraper.searchComics(query));
+    if (batcave != null && batcave.isNotEmpty) return batcave;
     return ReadFreeComicsScraper.searchComics(query);
   }
 

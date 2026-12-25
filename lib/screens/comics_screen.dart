@@ -7,6 +7,7 @@ import 'comic_details_screen.dart';
 import 'comic_reader_screen.dart';
 import '../api/comics_service.dart';
 import 'comic_downloads_screen.dart';
+import 'comic_browser_screen.dart';
 import '../utils/app_theme.dart';
 
 class ComicsScreen extends StatefulWidget {
@@ -193,6 +194,7 @@ class _ComicsScreenState extends State<ComicsScreen> {
             const SizedBox(height: 24),
             _buildHeader(),
             _buildSourcePicker(),
+            _buildSiteNotice(),
             _buildSearchBar(),
             Expanded(
               child: RefreshIndicator(
@@ -247,6 +249,14 @@ class _ComicsScreenState extends State<ComicsScreen> {
                 tooltip: _isShowingTrending ? 'Show All' : 'Trending',
               ),
               IconButton(
+                icon: const Icon(Icons.public, color: Colors.white, size: 28),
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const ComicBrowserScreen()),
+                ),
+                tooltip: 'Open BatCave',
+              ),
+              IconButton(
                 icon: const Icon(Icons.download_done_rounded, color: Colors.white, size: 28),
                 onPressed: () => Navigator.push(
                   context,
@@ -273,6 +283,38 @@ class _ComicsScreenState extends State<ComicsScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildSiteNotice() {
+    return ValueListenableBuilder<String?>(
+      valueListenable: ComicsService.siteNotice,
+      builder: (context, notice, _) {
+        if (notice == null) return const SizedBox.shrink();
+        return Container(
+          margin: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.orange.withValues(alpha: 0.15),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.orange.withValues(alpha: 0.5)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.info_outline, color: Colors.orangeAccent, size: 20),
+              const SizedBox(width: 10),
+              Expanded(child: Text(notice, style: const TextStyle(fontSize: 13))),
+              TextButton(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (context) => const ComicBrowserScreen()),
+                ),
+                child: const Text('Open browser'),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 

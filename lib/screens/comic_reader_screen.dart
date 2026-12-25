@@ -138,6 +138,8 @@ class _ComicReaderScreenState extends State<ComicReaderScreen> {
         }
       }
     } catch (e) {
+      // Goes to playtorrio-debug.log so a failed issue can be diagnosed.
+      debugPrint('[ComicReader] failed to load chapter pages for $chapterUrl: $e');
       if (mounted) {
         setState(() {
           _isLoading = false;
