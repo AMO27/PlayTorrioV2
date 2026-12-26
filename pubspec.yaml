@@ -2,7 +2,7 @@ name: play_torrio_native
 description: "PlayTorrio - Your cinema universe, Stream anything, anywhere."
 publish_to: 'none'
 
-version: 1.4.3+44
+version: 1.4.1+42
 
 environment:
   sdk: ^3.11.0
