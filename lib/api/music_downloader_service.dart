@@ -72,6 +72,10 @@ class MusicDownloaderService {
   final Set<String> _activeDownloadIds = {};
   bool _isProcessing = false;
 
+  /// Bumped by [cancelAll]; a download that started before the bump is stopped.
+  int _generation = 0;
+  http.Client? _client;
+
   final StreamController<DownloadResultEvent> _resultsController =
       StreamController<DownloadResultEvent>.broadcast();
 
@@ -89,6 +93,33 @@ class MusicDownloaderService {
 
   /// True while anything is queued or downloading.
   bool get hasPending => _activeDownloadIds.isNotEmpty;
+
+  /// Stops the song being downloaded and empties the queue. Songs that already
+  /// finished are kept; the half-finished file is deleted.
+  void cancelAll() {
+    _generation++;
+    _queue.clear();
+    _activeDownloadIds.clear();
+    _client?.close();
+    progress.value = null;
+  }
+
+  /// Queues several songs in one step, so [cancelAll] can't land halfway through.
+  Future<int> downloadTracks(List<MusicTrack> tracks) async {
+    final have = (await _storageService.getDownloadedTracks()).map((t) => t.id).toSet();
+    var added = 0;
+    for (final track in tracks) {
+      if (have.contains(track.id) || !_activeDownloadIds.add(track.id)) continue;
+      _queue.add(track);
+      added++;
+    }
+    if (added > 0 && !_isProcessing) _processQueue();
+    return added;
+  }
+
+  void _checkCancelled(int generation) {
+    if (generation != _generation) throw Exception('Download stopped');
+  }
 
   void _setStage(MusicTrack track, String stage) {
     progress.value = MusicDownloadProgress(
@@ -135,13 +166,20 @@ class MusicDownloaderService {
     _isProcessing = true;
     final track = _queue.removeFirst();
 
+    final generation = _generation;
     DownloadResultEvent result;
     try {
-      await _executeDownload(track);
+      await _executeDownload(track, generation);
       result = DownloadResultEvent(track: track, success: true);
     } catch (e) {
       debugPrint('[Downloader] Error processing ${track.title}: $e');
       result = DownloadResultEvent(track: track, success: false, error: e.toString());
+    }
+    // Stopped by the user: nothing to announce. Don't touch the id set, the
+    // same song may already have been queued again.
+    if (generation != _generation) {
+      _processQueue();
+      return;
     }
     // Mark it done before announcing, so listeners see an accurate
     // "anything still pending?" state.
@@ -150,7 +188,8 @@ class MusicDownloaderService {
     _processQueue(); // Process next in queue
   }
 
-  Future<void> _executeDownload(MusicTrack track) async {
+  Future<void> _executeDownload(MusicTrack track, int generation) async {
+    final written = <File>[];
     try {
       debugPrint('[Downloader] Starting download for: ${track.title}');
       
@@ -163,6 +202,7 @@ class MusicDownloaderService {
       _setStage(track, 'Finding song');
       final videoId = await _musicService.getYoutubeVideoId(track.title, track.artist);
       if (videoId == null) throw Exception('No YouTube match found');
+      _checkCancelled(generation);
 
       // 3. Resolve a playable stream URL using the same fast-extractor ->
       // yt-dlp -> youtube_explode_dart fallback chain already used for
@@ -170,6 +210,7 @@ class MusicDownloaderService {
       // was blocking, which is why downloads were silently failing).
       final streamUrl = await _musicService.getYoutubeStreamUrl(videoId);
       if (streamUrl == null) throw Exception('Failed to resolve a stream URL');
+      _checkCancelled(generation);
 
       // 4. Prepare Directory
       Directory? dir;
@@ -203,6 +244,7 @@ class MusicDownloaderService {
       // default headers can get a 403 where mpv/yt-dlp's own requests
       // succeed), so send headers that mirror a normal browser fetch.
       final client = http.Client();
+      _client = client;
       try {
         final request = http.Request('GET', Uri.parse(streamUrl))
           ..headers.addAll({
@@ -225,9 +267,12 @@ class MusicDownloaderService {
           downloadStartedAt: startedAt,
           queuedAfter: _queue.length,
         );
+        _checkCancelled(generation);
+        written.add(file);
         final fileStream = file.openWrite();
         try {
           await for (final chunk in httpResponse.stream) {
+            _checkCancelled(generation);
             fileStream.add(chunk);
             received += chunk.length;
             final now = DateTime.now();
@@ -248,6 +293,7 @@ class MusicDownloaderService {
         } finally {
           await fileStream.close();
         }
+        _checkCancelled(generation);
         progress.value = MusicDownloadProgress(
           track: track,
           stage: 'Saving',
@@ -266,6 +312,7 @@ class MusicDownloaderService {
         final coverRes = await http.get(Uri.parse(track.cover));
         if (coverRes.statusCode == 200) {
           final coverFile = File('${dir.path}/$cleanName.jpg');
+          written.add(coverFile);
           await coverFile.writeAsBytes(coverRes.bodyBytes);
           localCoverPath = coverFile.path;
         }
@@ -289,6 +336,8 @@ class MusicDownloaderService {
         debugPrint('[Downloader] Failed to save lyrics: $e');
       }
 
+      _checkCancelled(generation);
+
       // 8. Save to Local Storage
       final downloadedTrack = MusicTrack(
         id: track.id,
@@ -303,7 +352,15 @@ class MusicDownloaderService {
 
       debugPrint('[Downloader] Success: ${track.title}');
     } catch (e) {
-      debugPrint('[Downloader] Error in _executeDownload: $e');
+      if (generation != _generation) {
+        for (final f in written) {
+          try {
+            if (await f.exists()) await f.delete();
+          } catch (_) {}
+        }
+      } else {
+        debugPrint('[Downloader] Error in _executeDownload: $e');
+      }
       rethrow;
     }
   }

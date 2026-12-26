@@ -19,6 +19,8 @@ workflow when you want one) so a push never starts a build by surprise.
 ### Music
 - **Download a whole album.** The album page has a "Download album" button next to Save. It queues every
   song; they download one at a time and songs you already have are skipped.
+- **Stop button for song downloads.** The progress bar has a "Stop" button that cancels the current song,
+  clears the queue and deletes the half-finished file. Finished songs are kept.
 
 ### Performance
 - **Debug log no longer freezes the app.** It used to write and flush to disk on the UI thread for every

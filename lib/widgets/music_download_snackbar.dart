@@ -52,13 +52,22 @@ ShapeBorder get _shape =>
 void showMusicDownloadProgress(ScaffoldMessengerState messenger) {
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(_progressBar());
+    ..showSnackBar(_progressBar(messenger));
 }
 
-SnackBar _progressBar() {
+SnackBar _progressBar(ScaffoldMessengerState messenger) {
   final downloader = MusicDownloaderService();
   final bg = AppTheme.current.primaryColor;
   final ink = _Ink.on(bg);
+  final stopButton = TextButton.icon(
+    onPressed: () {
+      downloader.cancelAll();
+      messenger.clearSnackBars();
+      showMusicDownloadInfo(messenger, 'Download stopped');
+    },
+    icon: Icon(Icons.stop_circle_outlined, color: ink.main, size: 18),
+    label: Text('Stop', style: TextStyle(color: ink.main, fontWeight: ink.titleWeight)),
+  );
   return SnackBar(
       backgroundColor: bg,
       behavior: SnackBarBehavior.floating,
@@ -82,6 +91,8 @@ SnackBar _progressBar() {
               const SizedBox(width: 12),
               Text('Starting download…',
                   style: TextStyle(color: ink.main, fontWeight: ink.bodyWeight)),
+              const Spacer(),
+              stopButton,
             ]);
           }
 
@@ -120,6 +131,7 @@ SnackBar _progressBar() {
                     style: TextStyle(color: ink.main, fontWeight: ink.titleWeight),
                   ),
                 ),
+                stopButton,
               ]),
               const SizedBox(height: 8),
               ClipRRect(
@@ -175,7 +187,7 @@ void showMusicDownloadResult(ScaffoldMessengerState messenger, DownloadResultEve
   if (MusicDownloaderService().hasPending) {
     // showSnackBar queues behind the result message, so progress for the
     // next song appears once that closes.
-    messenger.showSnackBar(_progressBar());
+    messenger.showSnackBar(_progressBar(messenger));
   }
 }
 
