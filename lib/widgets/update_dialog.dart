@@ -2,6 +2,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart' as crypto;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:window_manager/window_manager.dart';
 import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import '../services/app_updater_service.dart';
@@ -525,6 +526,19 @@ class _UpdateDialogState extends State<UpdateDialog> with SingleTickerProviderSt
         }
       }
       
+      // Windows: start the installer and close the app so it can replace the
+      // files. If it can't be started (e.g. an antivirus blocks it), fall
+      // through to the manual instructions below.
+      if (Platform.isWindows) {
+        try {
+          await Process.start(filePath, const [], mode: ProcessStartMode.detached);
+          await windowManager.close(); // runs the app's normal shutdown
+          return;
+        } catch (e) {
+          debugPrint('[Updater] could not start the installer: $e');
+        }
+      }
+
       if (mounted) {
         setState(() => _isDownloading = false);
         

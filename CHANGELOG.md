@@ -16,6 +16,10 @@ workflow when you want one) so a push never starts a build by surprise.
 
 ## 2026-12-25
 
+### Updates
+- **One-step updates on Windows.** After the update downloads, the app starts the installer and closes
+  itself. Applies to updates made from this version onward.
+
 ### Music
 - **Download a whole album.** The album page has a "Download album" button next to Save. It queues every
   song; they download one at a time and songs you already have are skipped.
