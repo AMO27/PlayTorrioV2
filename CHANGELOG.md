@@ -14,6 +14,29 @@ clearer error messages so a failure says *why* instead of spinning forever,
 and keeps Windows and iPhone builds working. Builds are manual-only (run the
 workflow when you want one) so a push never starts a build by surprise.
 
+## 2026-12-25
+
+### Music
+- **Download a whole album.** The album page has a "Download album" button next to Save. It queues every
+  song; they download one at a time and songs you already have are skipped.
+
+### Performance
+- **Debug log no longer freezes the app.** It used to write and flush to disk on the UI thread for every
+  line, and a bare number like "512" counted as an error. With an antivirus scanning each write, a busy
+  moment (like opening a magnet) caused multi-second freezes. Lines are now batched and written in the
+  background, repeats are collapsed, there is a cap per second, and only HTTP/status codes count.
+- **Live Matches: closing a stream stops it.** The page is paused and blanked when you leave, so the
+  sound and CPU use stop right away instead of lingering until Windows cleans up.
+- **Home: the scrolling trending strip uses less CPU** (half as many steps) and stops while another
+  screen is open on top of Home.
+- **Media downloader: big listings no longer freeze the app.** The 8 MB movie/TV listing from 111477 is now
+  parsed in the background instead of on the UI thread (it could lock the app for seconds).
+- **Home: lighter on memory and CPU.** Poster cards decode smaller images, the hero banner stops
+  rotating while another screen covers Home, and the YouTube library's very chatty debug logging is off.
+- **Torrent engine polls less often** (every 500 ms instead of 200 ms).
+- **Timing lines** ("[perf] ...") in the log show how long the torrent engine start and adding a magnet
+  block the app, so a freeze can be measured.
+
 ## 2026-12-24
 
 ### Installer and updates

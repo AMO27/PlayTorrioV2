@@ -852,8 +852,31 @@ class _LivePlayerScreenState extends State<_LivePlayerScreen> {
     await SystemChrome.setPreferredOrientations([]);
   }
 
+  InAppWebViewController? _web;
+
+  /// Silences and blanks the page before the screen closes. Without this the
+  /// stream could keep playing (sound and CPU) until Windows cleaned the web
+  /// view up, and the app stalled meanwhile.
+  void _stopPage() {
+    final c = _web;
+    _web = null;
+    if (c == null) return;
+    unawaited(() async {
+      try {
+        await c.evaluateJavascript(
+            source: "document.querySelectorAll('video,audio').forEach(function(m){try{m.pause();m.removeAttribute('src');m.load();}catch(e){}});"
+                "document.querySelectorAll('iframe').forEach(function(f){f.src='about:blank';});");
+        await c.loadUrl(urlRequest: URLRequest(url: WebUri('about:blank')));
+        debugPrint('[LiveTV] player closed, page stopped');
+      } catch (e) {
+        debugPrint('[LiveTV] failed to stop page: $e');
+      }
+    }());
+  }
+
   @override
   void dispose() {
+    _stopPage();
     SystemChrome.setPreferredOrientations([]);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
     super.dispose();
@@ -929,7 +952,14 @@ class _LivePlayerScreenState extends State<_LivePlayerScreen> {
     final color = widget.provider.color;
     final multi = widget.event.sources.length > 1;
 
-    return Scaffold(
+    return PopScope(
+      canPop: true,
+      // The page is silenced when Back starts, while the web view still exists
+      // (by the time dispose() runs it is already gone).
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) _stopPage();
+      },
+      child: Scaffold(
       backgroundColor: Colors.black,
       appBar: _isFullscreen
           ? null
@@ -994,6 +1024,7 @@ class _LivePlayerScreenState extends State<_LivePlayerScreen> {
               debugPrint('[LiveTV] blocked pop-up window: ${action.request.url}');
               return false;
             },
+            onWebViewCreated: (c) => _web = c,
             onLoadStart: (_, _) => setState(() => _loading = true),
             onLoadStop: (_, _) => setState(() => _loading = false),
             onEnterFullscreen: (_) => _enterFullscreen(),
@@ -1029,6 +1060,6 @@ class _LivePlayerScreenState extends State<_LivePlayerScreen> {
             ),
         ],
       ),
-    );
+    ));
   }
 }

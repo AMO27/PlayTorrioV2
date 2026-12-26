@@ -218,7 +218,8 @@ class Site111477Service {
         await cacheFile.writeAsString(html);
       } catch (_) {}
     }
-    return _parseEntries(html, '/$kind/');
+    // Parsing an 8 MB listing takes seconds; do it off the UI thread.
+    return compute(_parseEntries, <String>[html, '/$kind/']);
   }
 
   Future<Directory> _cacheDir() async {
@@ -252,7 +253,7 @@ class Site111477Service {
 
   Future<List<_Entry>> _fetchListing(String url) async {
     final html = await _fetchHtml(url);
-    return _parseEntries(html, Uri.parse(url).path);
+    return compute(_parseEntries, <String>[html, Uri.parse(url).path]);
   }
 
   Future<String> _fetchHtml(String url) async {
@@ -317,7 +318,8 @@ class Site111477Service {
       r'<td class="size" data-sort="(-?\d+)"',
       caseSensitive: false);
 
-  List<_Entry> _parseEntries(String html, String pathPrefix) {
+  static List<_Entry> _parseEntries(List<String> args) {
+    final html = args[0];
     final out = <_Entry>[];
     // Use allMatches() over the full string — *not* substring() in a loop,
     // which is O(N^2) and locks the UI isolate for minutes on the 8 MB

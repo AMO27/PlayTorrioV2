@@ -339,6 +339,8 @@ class _HomeScreenState extends State<HomeScreen> with AutomaticKeepAliveClientMi
   void _startHeroTimer() {
     if (AppTheme.isLightMode) return; // skip periodic rebuilds in light mode
     _heroTimer = Timer.periodic(const Duration(seconds: 8), (timer) {
+      // Don't animate and recolor the hero while another screen is open on top.
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
       if (_heroController.hasClients) {
         final next = (_heroIndex + 1) % 5;
         _heroController.animateToPage(
@@ -1872,6 +1874,7 @@ class _MovieCard extends StatelessWidget {
                   CachedNetworkImage(
                     imageUrl: imageUrl,
                     fit: BoxFit.cover,
+                    memCacheWidth: (cardWidth * 2).round(),
                     placeholder: (c, u) => Container(color: AppTheme.bgCard),
                     errorWidget: (c, u, e) => Container(
                       color: AppTheme.bgCard,
@@ -4072,10 +4075,13 @@ class _TrendingTickerState extends State<_TrendingTicker> {
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(milliseconds: 50), (_) {
+    // 10 steps a second instead of 20, and nothing at all while another screen
+    // is open on top of Home (the ticker used to keep scrolling underneath).
+    _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (!_ctrl.hasClients || _userScrolling) return;
+      if (!mounted || !(ModalRoute.of(context)?.isCurrent ?? true)) return;
       final pos = _ctrl.position;
-      final next = pos.pixels + 0.5;
+      final next = pos.pixels + 1.0;
       if (next >= pos.maxScrollExtent - 1) {
         _ctrl.jumpTo(0);
       } else {

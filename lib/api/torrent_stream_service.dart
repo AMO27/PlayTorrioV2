@@ -1,3 +1,4 @@
+import '../services/debug_log.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:libtorrent_flutter/libtorrent_flutter.dart';
@@ -96,10 +97,11 @@ class TorrentStreamService {
 
     _setState(EngineState.starting);
     _startError = null;
+    final startWatch = Stopwatch()..start();
     try {
       await LibtorrentFlutter.init(
         fetchTrackers: true,
-        pollInterval: const Duration(milliseconds: 200),
+        pollInterval: const Duration(milliseconds: 500),
       ).timeout(const Duration(seconds: 20));
 
       try {
@@ -121,7 +123,8 @@ class TorrentStreamService {
         _latestUpdates.addAll(updates);
       });
       _setState(EngineState.ready);
-      _log('Engine ready (libtorrent_flutter)');
+      _log('Engine ready (libtorrent_flutter) in ${startWatch.elapsedMilliseconds} ms');
+      DebugLog.write('perf', 'torrent engine started in ${startWatch.elapsedMilliseconds} ms');
       return true;
     } catch (e, st) {
       _log('Failed to start engine: $e\n$st');

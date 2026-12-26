@@ -1122,6 +1122,25 @@ class _MusicScreenState extends State<MusicScreen> with WidgetsBindingObserver, 
                 );
               }
             }),
+            if (_selectedAlbumTracks.isNotEmpty)
+              _buildActionButton(Icons.download_rounded, 'Download album', () async {
+                // The downloader works through its queue one song at a time and
+                // skips songs that are already downloaded.
+                final tracks = List<MusicTrack>.from(_selectedAlbumTracks);
+                for (final t in tracks) {
+                  await _downloader.downloadTrack(t);
+                }
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Downloading ${tracks.length} songs from ${a.title}'),
+                      backgroundColor: AppTheme.current.primaryColor.withValues(alpha: 0.9),
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  );
+                }
+              }),
           ],
         )),
         SliverPadding(

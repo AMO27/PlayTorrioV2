@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../services/debug_log.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -51,7 +52,12 @@ class _MagnetPlayerScreenState extends State<MagnetPlayerScreen> {
         throw Exception('Failed to start torrent engine');
       }
 
+      final addWatch = Stopwatch()..start();
       final torrentId = LibtorrentFlutter.instance.addMagnet(magnet, null, true);
+      // Timing only; a slow add shows up in playtorrio-debug.log as "slow".
+      if (addWatch.elapsedMilliseconds > 500) {
+        DebugLog.write('perf', 'magnet: addMagnet blocked the app for ${addWatch.elapsedMilliseconds} ms');
+      }
       _torrentId = torrentId;
 
       // Wait for metadata with timeout

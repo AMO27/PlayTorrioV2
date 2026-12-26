@@ -58,7 +58,7 @@ void main() async {
     }
   }
   
-  Logger.root.level = Level.FINER;
+  Logger.root.level = Level.INFO; // FINER printed (and scanned) every debug line of the YouTube library
   Logger.root.onRecord.listen((e) {
     debugPrint('[YT] ${e.message}');
     if (e.error != null) {
