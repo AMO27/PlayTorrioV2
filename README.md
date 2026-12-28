@@ -1,8 +1,14 @@
-# PlayTorrio
+# PlayTorrio (personal fork)
+
+> **I am not the original creator of PlayTorrio.** It was made by Ayman ([ayman708-UX](https://github.com/ayman708-UX)), and all credit for the app goes to him.
+>
+> I forked it a while ago so I could make my own fixes and updates, and a friend asked me for a copy. That's why there are releases here. This is a personal project, not the official PlayTorrio or a replacement for it.
+>
+> What I changed: [changelog](https://github.com/AMO27/PlayTorrioV2/blob/fix/shutdown-music-comics/CHANGELOG.md)
 
 Stream anything, anywhere. Movies, TV shows, music, manga, comics, audiobooks, live sports. All in one app.
 
-Made by me. If you like it, star it or whatever.
+Originally made by Ayman.
 
 ## What it does
 

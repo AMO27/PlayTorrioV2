@@ -1,5 +1,8 @@
 # Changelog — AMO27/PlayTorrioV2 fork
 
+This is a personal fork. I'm not the original creator. PlayTorrio was made by Ayman
+([ayman708-UX](https://github.com/ayman708-UX)), and all credit for the app goes to him.
+
 Changes made in this fork on top of upstream
 [ayman708-UX/PlayTorrioV2](https://github.com/ayman708-UX/PlayTorrioV2),
 on branch `fix/shutdown-music-comics`. Commit hashes are in brackets.
