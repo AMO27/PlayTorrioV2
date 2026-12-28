@@ -11,8 +11,13 @@ froze or crashed when closing a movie or the window, music and comics stopped
 working when their sources changed, several live-sports sources went offline,
 and the updater pointed at upstream's builds. This fork fixes those, adds
 clearer error messages so a failure says *why* instead of spinning forever,
-and keeps Windows and iPhone builds working. Builds are manual-only (run the
-workflow when you want one) so a push never starts a build by surprise.
+and keeps Windows and iPhone builds working.
+
+## Next version (not released yet)
+
+### Updates
+- **Old installers are cleaned up (Windows).** About 30 seconds after launch, the app deletes the
+  `PlayTorrio-<version>.exe` files its updater left in Downloads, once that version is installed.
 
 ## 2026-12-25
 
@@ -40,22 +45,18 @@ workflow when you want one) so a push never starts a build by surprise.
 - **Home: lighter on memory and CPU.** Poster cards decode smaller images, the hero banner stops
   rotating while another screen covers Home, and the YouTube library's very chatty debug logging is off.
 - **Torrent engine polls less often** (every 500 ms instead of 200 ms).
-- **Timing lines** ("[perf] ...") in the log show how long the torrent engine start and adding a magnet
-  block the app, so a freeze can be measured.
 
 ## 2026-12-24
 
 ### Installer and updates
-- **Windows installer + releases.** The Windows build now also produces `PlayTorrio-Windows-Setup.exe`.
-  Ticking "release" when running the workflow publishes it as a GitHub release (version 1.4.2).
-  The in-app updater reads that release, so people with the app get an "update available" prompt
-  without needing a GitHub account.
+- **Windows installer.** The app now comes as one file, `PlayTorrio-Windows-Setup.exe`, on the Releases
+  page. People who have the app get an "update available" prompt without needing a GitHub account.
 
 ### Fixes
 - **Live Matches: NTV Stream removed.** Its play button tried to send the app to another site, then
-  left a blank white page, and Avast flagged the app while it was open. Dami TV and SportsBite stay.
+  left a blank white page, and Avast flagged the app while it was open.
 - **Live Matches: SportsBite removed.** Dami TV is the only source left.
-- **Live Matches: streams that pulled the player off its page (NTV).** Pop-up windows and
+- **Live Matches: streams can't pull the player off its page.** Pop-up windows and
   "open in new tab" links to other sites are now blocked in the embedded player, and
   every blocked jump is written to the debug log.
 - **Comics: BatCave bot check is shown clearly.** When BatCave shows its Cloudflare check, Comics
@@ -115,8 +116,6 @@ workflow when you want one) so a push never starts a build by surprise.
 - **`playtorrio-debug.log`** (Windows, next to the exe) records every uncaught
   error, every Flutter error and every logged problem from any section of the
   app, plus detailed music steps. It keeps itself under ~400 KB.
-- **Failed Windows and iOS builds put the end of the build output in an error
-  message** on the run page, so the real error is visible without the full log.
 
 ## 2026-10-13
 
@@ -131,15 +130,6 @@ workflow when you want one) so a push never starts a build by surprise.
   yt-dlp made its default on Oct 10.
 - **Windows build bundles yt-dlp nightly** instead of the last stable release
   (2026.08.19), which doesn't have YouTube's latest fixes yet.
-
-### Build
-- **Windows build no longer stops if the libtorrent native-lib pre-download
-  returns Not Found.** It warns and continues, so the real error (if any) shows
-  up in the step that needs the file.
-- **Windows build reuses the libtorrent native DLLs from an earlier good
-  build.** The upstream download for `libtorrent_flutter` 1.9.9 was removed
-  (404), which broke Windows builds. The nine DLLs it contained are now taken
-  from the Oct 8 build's stored artifact. (That artifact expires 2027-01-06.)
 
 ## 2026-10-08
 
@@ -205,9 +195,6 @@ workflow when you want one) so a push never starts a build by surprise.
 - **"Delete file"** removes the downloaded file only. A folder you unpacked or
   a game you installed stays; uninstall installed games from Windows Settings
   > Apps.
-- **Build note:** the in-app browser package was bumped to
-  `flutter_inappwebview ^6.2.0-beta.3`. Download interception on Windows
-  only exists in that version.
 
 ### Security
 - **The yt-dlp bundled into the Windows build is now checked against
@@ -241,11 +228,6 @@ workflow when you want one) so a push never starts a build by surprise.
 - The megaplay reader accepts more reply formats, and says when the site now
   sends the video link encrypted (decryption was added afterwards, see the
   HD-1 entry above).
-
-### Build
-- **Workflow runs get a descriptive name.** Windows and iOS builds are titled
-  with a note typed in "Run workflow" instead of always showing the workflow
-  name.
 
 ### My List
 - **The "Removed from My List" message now closes after 5 seconds** instead of
@@ -370,9 +352,3 @@ workflow when you want one) so a push never starts a build by surprise.
 ### IPTV
 - M3U playlists get a TV guide (XMLTV): "Now playing" per channel and a
   short upcoming schedule. [7450218]
-
-### Build
-- One-click **Build Windows** GitHub Actions workflow, including the
-  libtorrent_flutter native-library workaround it needs. [6ed39fa, 5266b3f]
-- If a build fails with `ANGLE.7z Integrity check failed`, that's a GitHub
-  download glitch: use **Re-run failed jobs**.
