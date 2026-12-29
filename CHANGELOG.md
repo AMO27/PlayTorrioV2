@@ -22,6 +22,11 @@ and keeps Windows and iPhone builds working.
 - **Old installers are cleaned up (Windows).** About 30 seconds after launch, the app deletes the
   `PlayTorrio-<version>.exe` files its updater left in Downloads, once that version is installed.
 
+## 2026-12-29
+
+### iPhone
+- **1.4.3 is now on iPhone.** It has to be sideloaded with a tool like Sideloadly or AltStore.
+
 ## 2026-12-25
 
 ### Updates
