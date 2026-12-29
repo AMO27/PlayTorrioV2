@@ -26,15 +26,15 @@ Music:
 - Fetches audio from YouTube
 - Synced lyrics
 - Create playlists
-- Download tracks for offline playback
+- Download songs or whole albums for offline playback
 - Like songs and save albums
 - Full-featured player with shuffle, repeat, queue management
 
 Manga & Comics:
 - Read manga from multiple sources
-- comics support
+- Read comics, and download them to read offline
 - Chapter tracking and history
-- page-by-page or continuous scroll reading
+- Page-by-page or continuous scroll reading (manga)
 
 Audiobooks:
 - Stream audiobooks
@@ -52,31 +52,18 @@ IPTV:
 
 Other stuff:
 - Torrent search with Prowlarr/Jackett integration
-- Auto-updates (checks on launch)
-- Cross-platform (Windows, Linux, macOS, Android)
+- Checks for updates on launch
 - Dark theme because obviously
 
 ## Download
 
-Check the releases page for the latest builds.
+Get the latest version from the [releases page](https://github.com/AMO27/PlayTorrioV2/releases).
 
-Android: APK files
-Windows: Installer
-Linux: AppImage
-macOS: Zip
+- **Windows:** installer (`.exe`). It isn't signed, so Windows or your antivirus may warn you about it.
+- **iPhone:** `.ipa` file. It has to be sideloaded with a tool like Sideloadly or AltStore.
 
-## Building
-
-You need Flutter and the usual build tools.
-
-```
-flutter pub get
-flutter build windows
-flutter build linux
-flutter build apk
-```
+I'm looking into Android, but I can't promise it. There are no Linux or macOS downloads here.
 
 ## License
-
 
 GPL-2.0 license
