@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": { "build": "node build.mjs ../../assets/book_reader && cp src/reader.html ../../assets/book_reader/" },
+  "dependencies": { "foliate-js": "1.0.1", "pdfjs-dist": "4.10.38" },
+  "devDependencies": { "esbuild": "0.28.2" }
+}

@@ -40,6 +40,19 @@ class BookResult {
     required this.downloadLinks,
   });
 
+  /// Identifies this exact file. One edition can exist in several formats;
+  /// EPUB keeps the plain id so books saved by older versions still match.
+  String get key => format == 'epub' || format.isEmpty ? editionId : '${editionId}_$format';
+
+  /// The site's id for this exact file, taken from the row's own links.
+  String? get md5 {
+    for (final link in downloadLinks) {
+      final m = RegExp(r'\b[a-fA-F0-9]{32}\b').firstMatch(link['href'] ?? '');
+      if (m != null) return m.group(0)!.toLowerCase();
+    }
+    return null;
+  }
+
   Map<String, dynamic> toJson() => {
     'title': title,
     'series': series,
@@ -119,6 +132,11 @@ class BooksService {
   ];
   static String _base = _mirrors.first;
 
+  /// Formats the app can open.
+  static const Set<String> readableFormats = {
+    'epub', 'mobi', 'azw', 'azw3', 'pdf', 'fb2', 'cbz',
+  };
+
   /// Public so the screen can offer "Open in browser".
   static String searchPageUrl(String query) =>
       '$_base/index.php?req=${Uri.encodeComponent(query)}&curtab=f';
@@ -134,7 +152,7 @@ class BooksService {
   };
 
   // ── Search ─────────────────────────────────────────────────────────────────
-  // Returns only epub files. Throws BooksSearchException with the real
+  // Returns only files the app can open. Throws BooksSearchException with the real
   // reason when no mirror could be read, so "nothing found" really means
   // nothing was found.
 
@@ -177,11 +195,11 @@ class BooksService {
         anyPageRead = true;
         if (results.isNotEmpty) {
           _base = base;
-          debugPrint('[LibGen] found ${results.length} epub results on $host');
+          debugPrint('[LibGen] found ${results.length} readable results on $host');
           return results;
         }
-        // Rows exist but none is an epub (or the layout changed).
-        problems.add('$host had results but no EPUB files');
+        // Rows exist but none is readable (or the layout changed).
+        problems.add('$host had results but no format the app can read');
         _base = base;
       } on TimeoutException {
         problems.add('$host timed out');
@@ -227,13 +245,15 @@ class BooksService {
           ? sizeTd!.querySelector('a')!.text.trim()
           : (sizeTd?.text.trim() ?? '');
       var format = cell(7).toLowerCase();
-      if (format != 'epub') {
-        // Layout shifted: accept an epub marker in any later cell.
-        final later = tds.skip(ti + 1).any((td) => td.text.trim().toLowerCase() == 'epub');
-        if (!later) continue;
-        format = 'epub';
+      if (!readableFormats.contains(format)) {
+        // Layout shifted: look for the format in any later cell.
+        format = tds
+            .skip(ti + 1)
+            .map((td) => td.text.trim().toLowerCase())
+            .firstWhere(readableFormats.contains, orElse: () => '');
+        if (format.isEmpty) continue;
       }
-      if (!seen.add(editionId)) continue;
+      if (!seen.add('$editionId $format')) continue;
 
       final series = firstTd.querySelector('b')?.text.trim() ?? '';
       final isbn = firstTd.querySelector('font[color="green"]')?.text.trim() ?? '';
@@ -272,7 +292,11 @@ class BooksService {
   // ── Edition details → MD5 ──────────────────────────────────────────────────
   // Equivalent to: GET /libgen/edition/:editionId
 
-  Future<BookEditionDetails?> getEditionDetails(String editionId) async {
+  //
+  // The edition page lists every format of the book. [format] picks the right
+  // one; taking the first link used to save Kindle files as EPUB.
+
+  Future<BookEditionDetails?> getEditionDetails(String editionId, {String? format}) async {
     try {
       final url = Uri.parse('$_base/edition.php?id=$editionId');
       debugPrint('[LibGen] edition: $url');
@@ -283,8 +307,16 @@ class BooksService {
       final document = hp.parse(response.body);
 
       // Extract MD5 from ads.php?md5=... link
-      final adsLink = document
-          .querySelector('a[href^="ads.php?md5="]')
+      final links = document.querySelectorAll('a[href*="ads.php?md5="]');
+      bool isWanted(dynamic link) {
+        for (var el = link.parent; el != null; el = el.parent) {
+          if (el.localName != 'tr') continue;
+          final ext = RegExp(r'Extension:\s*(\w+)').firstMatch(el.text as String);
+          return ext?.group(1)?.toLowerCase() == format;
+        }
+        return false;
+      }
+      final adsLink = (links.where(isWanted).firstOrNull ?? links.firstOrNull)
           ?.attributes['href'];
       final md5Match = RegExp(r'md5=([a-f0-9]+)').firstMatch(adsLink ?? '');
       final md5 = md5Match?.group(1);
@@ -361,8 +393,14 @@ class BooksService {
   // ── Convenience: full resolution in one call ───────────────────────────────
   // editionId → MD5 → download URL
 
-  Future<String?> resolveDownloadUrl(String editionId) async {
-    final details = await getEditionDetails(editionId);
+  Future<String?> resolveDownloadUrl(BookResult book) async {
+    // The search row links to the exact file that was picked.
+    final md5 = book.md5;
+    if (md5 != null) {
+      final url = await getDownloadUrl(md5);
+      if (url != null) return url;
+    }
+    final details = await getEditionDetails(book.editionId, format: book.format);
     if (details == null) return null;
     return getDownloadUrl(details.md5);
   }

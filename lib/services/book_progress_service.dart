@@ -17,12 +17,16 @@ class BookProgress {
   final String filePath;       // where the .epub lives on disk
   final int lastReadTimestamp;
 
+  /// Exact spot in non-EPUB books (see BookWebReaderScreen); empty for EPUB.
+  final String location;
+
   const BookProgress({
     required this.book,
     required this.chapter,
     required this.scrollFraction,
     required this.filePath,
     required this.lastReadTimestamp,
+    this.location = '',
   });
 
   Map<String, dynamic> toJson() => {
@@ -31,6 +35,7 @@ class BookProgress {
     'scrollFraction': scrollFraction,
     'filePath': filePath,
     'lastReadTimestamp': lastReadTimestamp,
+    'location': location,
   };
 
   factory BookProgress.fromJson(Map<String, dynamic> json) => BookProgress(
@@ -39,6 +44,7 @@ class BookProgress {
     scrollFraction: (json['scrollFraction'] ?? 0.0).toDouble(),
     filePath: json['filePath'] ?? '',
     lastReadTimestamp: json['lastReadTimestamp'] ?? 0,
+    location: json['location'] ?? '',
   );
 }
 
@@ -64,10 +70,11 @@ class BookProgressService {
     return dir;
   }
 
-  /// Return the canonical file path for a given edition.
-  Future<String> bookFilePath(String editionId) async {
+  /// Return the canonical file path for a given book.
+  Future<String> bookFilePath(BookResult book) async {
     final dir = await booksDir;
-    return '${dir.path}${Platform.pathSeparator}book_$editionId.epub';
+    final ext = book.format.isEmpty ? 'epub' : book.format;
+    return '${dir.path}${Platform.pathSeparator}book_${book.editionId}.$ext';
   }
 
   // ── CRUD ───────────────────────────────────────────────────────────────────
@@ -102,15 +109,17 @@ class BookProgressService {
     required int chapter,
     required double scrollFraction,
     required String filePath,
+    String location = '',
   }) async {
     final entries = await loadAll();
-    entries.removeWhere((e) => e.book.editionId == book.editionId);
+    entries.removeWhere((e) => e.book.key == book.key);
     entries.insert(0, BookProgress(
       book: book,
       chapter: chapter,
       scrollFraction: scrollFraction,
       filePath: filePath,
       lastReadTimestamp: DateTime.now().millisecondsSinceEpoch,
+      location: location,
     ));
     await _saveAll(entries);
   }
@@ -126,23 +135,24 @@ class BookProgressService {
   }
 
   /// Delete progress + file for a book.
-  Future<void> delete(String editionId) async {
+  Future<void> delete(BookResult book) async {
     final entries = await loadAll();
-    final match = entries.where((e) => e.book.editionId == editionId);
+    final match = entries.where((e) => e.book.key == book.key);
     for (final entry in match) {
       try {
         final f = File(entry.filePath);
         if (f.existsSync()) f.deleteSync();
-        // also remove extracted folder if present
+        // also remove extracted folder if present (EPUB only)
+        if (!entry.filePath.toLowerCase().endsWith('.epub')) continue;
         final dir = Directory(
-          '${f.parent.path}${Platform.pathSeparator}epub_book_$editionId',
+          '${f.parent.path}${Platform.pathSeparator}epub_book_${book.editionId}',
         );
         if (dir.existsSync()) dir.deleteSync(recursive: true);
       } catch (e) {
         debugPrint('[BookProgress] delete file error: $e');
       }
     }
-    entries.removeWhere((e) => e.book.editionId == editionId);
+    entries.removeWhere((e) => e.book.key == book.key);
     await _saveAll(entries);
   }
 }

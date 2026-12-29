@@ -123,3 +123,6 @@ flutter:
     - assets/fonts/
     - assets/videasy/
     - assets/nuvio/
+    - assets/book_reader/
+    - assets/book_reader/cmaps/
+    - assets/book_reader/standard_fonts/

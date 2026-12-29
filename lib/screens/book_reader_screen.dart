@@ -105,6 +105,11 @@ class _BookReaderScreenState extends State<BookReaderScreen>
         '${widget.file.parent.path}${Platform.pathSeparator}epub_$epubName',
       );
 
+      // A folder without this file is left over from a failed attempt.
+      if (extractDir.existsSync() &&
+          !File('${extractDir.path}/META-INF/container.xml').existsSync()) {
+        extractDir.deleteSync(recursive: true);
+      }
       if (!extractDir.existsSync()) {
         extractDir.createSync(recursive: true);
         for (final entry in archive) {

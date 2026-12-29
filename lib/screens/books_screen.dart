@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 import '../api/books_service.dart';
+import '../services/book_file.dart';
 import '../services/book_progress_service.dart';
 import '../utils/app_theme.dart';
 import 'book_reader_screen.dart';
+import 'book_web_reader_screen.dart';
 
 class BooksScreen extends StatefulWidget {
   const BooksScreen({super.key});
@@ -89,53 +91,60 @@ class _BooksScreenState extends State<BooksScreen> {
 
   // ── Download + open flow ───────────────────────────────────────────────────
 
-  Future<void> _showDownloadDialog(BookResult book, {int resumeChapter = 0}) async {
+  Future<void> _showDownloadDialog(BookResult book, {BookProgress? resume}) async {
     showDialog(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => _DownloadDialog(
         service: _service,
         book: book,
-        onFileReady: (file) {
+        onFileReady: (file, kind) {
           Navigator.pop(ctx);
-          Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => BookReaderScreen(
-                file: file,
-                title: book.title,
-                bookResult: book,
-                initialChapter: resumeChapter,
-              ),
-            ),
-          ).then((_) => _loadReadingList());
+          _openReader(file, kind, book, resume);
         },
       ),
     );
+  }
+
+  Future<void> _openReader(
+      File file, BookKind kind, BookResult book, BookProgress? resume) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => kind == BookKind.epub
+            ? BookReaderScreen(
+                file: file,
+                title: book.title,
+                bookResult: book,
+                initialChapter: resume?.chapter ?? 0,
+              )
+            : BookWebReaderScreen(
+                file: file,
+                kind: kind,
+                title: book.title,
+                bookResult: book,
+                initialLocation: resume?.location ?? '',
+              ),
+      ),
+    );
+    _loadReadingList();
   }
 
   // ── Resume / re-download ──────────────────────────────────────────────────
 
   Future<void> _resumeBook(BookProgress entry) async {
     final file = File(entry.filePath);
-    if (file.existsSync() && file.lengthSync() > 1000) {
-      // File still on disk — open directly
-      await Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => BookReaderScreen(
-            file: file,
-            title: entry.book.title,
-            bookResult: entry.book,
-            initialChapter: entry.chapter,
-          ),
-        ),
-      );
-      _loadReadingList();
-    } else {
-      // File was deleted — re-download then resume
-      _showDownloadDialog(entry.book, resumeChapter: entry.chapter);
+    if (file.existsSync()) {
+      try {
+        final kind = await detectBookKind(file);
+        if (mounted) await _openReader(file, kind, entry.book, entry);
+        return;
+      } catch (e) {
+        debugPrint('[Books] saved copy unreadable, downloading again: $e');
+      }
     }
+    // Missing or unreadable — download it again, then resume
+    if (mounted) _showDownloadDialog(entry.book, resume: entry);
   }
 
   // ── Delete ─────────────────────────────────────────────────────────────────
@@ -165,7 +174,7 @@ class _BooksScreenState extends State<BooksScreen> {
       ),
     );
     if (confirmed == true) {
-      await BookProgressService.instance.delete(entry.book.editionId);
+      await BookProgressService.instance.delete(entry.book);
       _loadReadingList();
     }
   }
@@ -212,7 +221,7 @@ class _BooksScreenState extends State<BooksScreen> {
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                       letterSpacing: 0.5)),
-              Text('Search & download ebooks (EPUB)',
+              Text('Search & download ebooks (EPUB, Kindle, PDF)',
                   style: TextStyle(fontSize: 12, color: Colors.white38)),
             ],
           ),
@@ -339,7 +348,7 @@ class _BooksScreenState extends State<BooksScreen> {
               const Icon(Icons.search_off_rounded,
                   size: 64, color: Colors.white24),
               const SizedBox(height: 16),
-              Text('No EPUB results for "$_lastQuery"',
+              Text('No readable results for "$_lastQuery"',
                   style: const TextStyle(color: Colors.white54, fontSize: 15)),
               const SizedBox(height: 8),
               const Text('Try a different title or author',
@@ -355,7 +364,7 @@ class _BooksScreenState extends State<BooksScreen> {
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
             child: Row(
               children: [
-                Text('${_results.length} EPUB results',
+                Text('${_results.length} results',
                     style: const TextStyle(
                         color: Colors.white38, fontSize: 12)),
                 const Spacer(),
@@ -405,7 +414,7 @@ class _BooksScreenState extends State<BooksScreen> {
     final book = entry.book;
     final ago = _timeAgo(entry.lastReadTimestamp);
     return Dismissible(
-      key: ValueKey(book.editionId),
+      key: ValueKey(book.key),
       direction: DismissDirection.endToStart,
       background: Container(
         alignment: Alignment.centerRight,
@@ -541,7 +550,7 @@ class _BooksScreenState extends State<BooksScreen> {
                     color: Colors.white)),
             const SizedBox(height: 10),
             const Text(
-              'Search LibGen to find and download EPUB ebooks by title, author, or ISBN.',
+              'Search LibGen to find and download ebooks by title, author, or ISBN.',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 13, color: Colors.white38, height: 1.5),
             ),
@@ -631,8 +640,8 @@ class _BooksScreenState extends State<BooksScreen> {
                       color: Colors.green.withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(6),
                     ),
-                    child: const Text('EPUB',
-                        style: TextStyle(
+                    child: Text(book.format.toUpperCase(),
+                        style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
                             color: Colors.greenAccent)),
@@ -676,7 +685,7 @@ class _BooksScreenState extends State<BooksScreen> {
 class _DownloadDialog extends StatefulWidget {
   final BooksService service;
   final BookResult book;
-  final void Function(File file) onFileReady;
+  final void Function(File file, BookKind kind) onFileReady;
 
   const _DownloadDialog({
     required this.service,
@@ -703,18 +712,24 @@ class _DownloadDialogState extends State<_DownloadDialog> {
     try {
       // ── Step 1: Check persistent cache ─────────────────────────────────────
       final filePath = await BookProgressService.instance
-          .bookFilePath(widget.book.editionId);
+          .bookFilePath(widget.book);
       final cacheFile = File(filePath);
 
-      if (cacheFile.existsSync() && cacheFile.lengthSync() > 1000) {
-        if (mounted) widget.onFileReady(cacheFile);
-        return;
+      if (cacheFile.existsSync()) {
+        try {
+          final kind = await detectBookKind(cacheFile);
+          if (mounted) widget.onFileReady(cacheFile, kind);
+          return;
+        } catch (_) {
+          // An earlier download saved something unreadable: get it again.
+          await cacheFile.delete();
+        }
       }
 
       // ── Step 2: Resolve MD5 → download URL ────────────────────────────────
       if (mounted) setState(() => _status = 'Resolving download link…');
       final downloadUrl =
-          await widget.service.resolveDownloadUrl(widget.book.editionId);
+          await widget.service.resolveDownloadUrl(widget.book);
       if (downloadUrl == null) {
         if (mounted) {
           setState(() {
@@ -760,8 +775,23 @@ class _DownloadDialogState extends State<_DownloadDialog> {
       // ── Step 4: Save to persistent dir and open ───────────────────────────
       if (mounted) setState(() => _status = 'Opening book…');
       await cacheFile.writeAsBytes(bytes);
+      final BookKind kind;
+      try {
+        kind = await detectBookKind(cacheFile);
+      } catch (_) {
+        await cacheFile.delete();
+        rethrow;
+      }
 
-      if (mounted) widget.onFileReady(cacheFile);
+      if (mounted) widget.onFileReady(cacheFile, kind);
+    } on BookFileException catch (e) {
+      debugPrint('[Books] unreadable download: $e');
+      if (mounted) {
+        setState(() {
+          _status = e.message;
+          _failed = true;
+        });
+      }
     } catch (e) {
       if (mounted) {
         setState(() {

@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'package:http/http.dart' as http;
 import 'package:shelf/shelf.dart';
 import 'package:shelf/shelf_io.dart' as io;
 import 'package:shelf_router/shelf_router.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import '../scrapers/scraper_aggregator.dart';
 import 'subtitlecat_service.dart';
 import '../utils/network_safety.dart';
@@ -58,6 +60,10 @@ class LocalServerService {
         return Response(500, body: json.encode({'error': e.toString()}), headers: {'content-type': 'application/json'});
       }
     });
+
+    // --- Book reader page and the book it has open ---
+    _router.get('/book-reader/file/<token>', _handleBookFile);
+    _router.get('/book-reader/<path|.*>', _handleBookReader);
 
     // --- Tokybook Specialized Proxy ---
     _router.get('/toky-proxy', _handleTokyProxy);
@@ -117,6 +123,56 @@ class LocalServerService {
         );
       }
     });
+  }
+
+  final Map<String, File> _sharedBooks = {};
+
+  /// Lets the reader page load [file] until [unshareBook]. The random token
+  /// keeps other pages from guessing the address.
+  String shareBook(File file) {
+    final random = Random.secure();
+    final token = List.generate(32, (_) => random.nextInt(16).toRadixString(16)).join();
+    _sharedBooks[token] = file;
+    return token;
+  }
+
+  void unshareBook(String token) => _sharedBooks.remove(token);
+
+  Future<Response> _handleBookFile(Request request, String token) async {
+    final file = _sharedBooks[token];
+    if (file == null || !await file.exists()) return Response.notFound('No such book');
+    return Response.ok(file.openRead(), headers: {
+      'content-type': 'application/octet-stream',
+      'content-length': '${await file.length()}',
+      'cache-control': 'no-store',
+    });
+  }
+
+  Future<Response> _handleBookReader(Request request, String path) async {
+    if (path.contains('..')) return Response.notFound('Not found');
+    const types = {
+      'html': 'text/html; charset=utf-8',
+      'js': 'text/javascript; charset=utf-8',
+      'mjs': 'text/javascript; charset=utf-8',
+    };
+    try {
+      final data = await rootBundle.load('assets/book_reader/$path');
+      return Response.ok(
+        data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+        headers: {
+          'content-type': types[path.split('.').last] ?? 'application/octet-stream',
+          // Books are untrusted: only our own scripts run, and nothing in a
+          // book can reach the internet.
+          'content-security-policy': "default-src 'none'; script-src 'self' blob:; "
+              "worker-src 'self' blob:; connect-src 'self' blob: data:; "
+              "img-src 'self' blob: data:; media-src blob: data:; "
+              "style-src 'self' 'unsafe-inline' blob: data:; font-src blob: data:; "
+              'frame-src blob: data:',
+        },
+      );
+    } catch (_) {
+      return Response.notFound('Not found');
+    }
   }
 
   Future<Response> _handleTokyProxy(Request request) async {

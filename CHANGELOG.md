@@ -18,6 +18,13 @@ and keeps Windows and iPhone builds working.
 
 ## Next version (not released yet)
 
+### Books
+- **More formats.** Kindle (MOBI/AZW3), PDF, FB2 and CBZ books now open in the app, not just EPUB. Search shows
+  each file's format, and the app remembers your place in all of them.
+- **"META-INF/container.xml missing" fixed.** When a book came in several formats, the app could save the Kindle
+  file as an EPUB and then fail to open it. It now downloads the file you picked, checks what it really is, and
+  deletes copies that can't be read instead of reusing them.
+
 ### Updates
 - **Old installers are cleaned up (Windows).** About 30 seconds after launch, the app deletes the
   `PlayTorrio-<version>.exe` files its updater left in Downloads, once that version is installed.
